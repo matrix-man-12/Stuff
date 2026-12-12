@@ -1,0 +1,275 @@
+**बिल्कुल शुरू से (Absolute Beginner Guide)**  
+VPS का मतलब है एक remote computer (server) जो internet पर 24 घंटे चलता रहता है। तुम अपने laptop/phone से SSH करके उसमें commands चलाते हो।
+
+### 1. VPS कैसे Access करें (सबसे पहला कदम)
+
+**जरूरी चीजें जो hosting provider ने दी होंगी:**
+- IP Address (जैसे `123.45.67.89`)
+- Username (आमतौर पर `root` या `ubuntu`)
+- Password या SSH Key
+
+#### Windows पर:
+1. **PuTTY** download करो (google “PuTTY download”) या Windows Terminal / PowerShell use करो।
+2. PowerShell या Command Prompt खोलो और ये command चलाओ:
+
+```bash
+ssh root@तुम्हारा-IP-Address
+```
+
+उदाहरण:
+```bash
+ssh root@123.45.67.89
+```
+
+पहली बार “Are you sure you want to continue connecting?” आएगा → `yes` लिखो और Enter दबाओ।  
+फिर password मांगेगा → password paste करो (दिखाई नहीं देगा, ये normal है) और Enter।
+
+#### Mac / Linux पर:
+Terminal खोलो और वही command:
+```bash
+ssh root@तुम्हारा-IP-Address
+```
+
+#### Phone से (Android/iOS):
+- **Termius** या **JuiceSSH** app install करो → New Host → IP, username, password डालो।
+
+Login हो जाने के बाद तुम्हें कुछ ऐसा दिखेगा:
+```
+root@vps:~#
+```
+अब तुम VPS के अंदर हो।
+
+---
+
+### 2. पहली बार Login के बाद Basic Setup
+
+ये commands **एक-एक करके** copy-paste करो:
+
+```bash
+# System update (बहुत जरूरी)
+apt update && apt upgrade -y
+```
+
+अगर `apt` नहीं चलता तो (कुछ VPS पर):
+```bash
+apt-get update && apt-get upgrade -y
+```
+
+फिर:
+```bash
+# कुछ जरूरी tools
+apt install -y curl wget git nano htop
+```
+
+---
+
+### 3. Ollama Install करना (Local LLM Server)
+
+```bash
+# Ollama install
+curl -fsSL https://ollama.com/install.sh | sh
+```
+
+Install होने के बाद check करो:
+```bash
+ollama --version
+```
+
+Ollama automatically background में चलने लगता है।
+
+---
+
+### 4. पहला Lightweight Model Download करो
+
+KVM2 के लिए सबसे सुरक्षित छोटा model:
+
+```bash
+ollama pull qwen3.5:0.8b
+```
+
+या और भी छोटा:
+```bash
+ollama pull llama3.2:1b
+```
+
+Download होने में थोड़ा समय लग सकता है। पूरा होने के बाद:
+
+```bash
+ollama list
+```
+
+Test करने के लिए:
+```bash
+ollama run qwen3.5:0.8b
+```
+
+कुछ लिखो (जैसे “Hello”) → जवाब आएगा। बाहर निकलने के लिए `/bye` या `Ctrl + D` दबाओ।
+
+---
+
+### 5. Telegram Bot बनाना
+
+1. अपने फोन में Telegram खोलो।
+2. Search करो **@BotFather**
+3. `/newbot` भेजो
+4. Bot का नाम दो (जैसे `My Personal AI`)
+5. Username दो (जैसे `my_personal_ai_bot`) → unique होना चाहिए
+6. BotFather तुम्हें **Token** देगा (बहुत लंबा code)। उसे कॉपी करके सुरक्षित रखो।
+
+---
+
+### 6. Simple Telegram Bot Install करना (Recommended Easy Option)
+
+हम एक आसान Python bot use करेंगे।
+
+```bash
+# Python और tools
+apt install -y python3 python3-pip python3-venv
+
+# नया folder बनाओ
+mkdir ~/telegram-ai
+cd ~/telegram-ai
+
+# Virtual environment
+python3 -m venv venv
+source venv/bin/activate
+
+# जरूरी packages
+pip install python-telegram-bot ollama
+```
+
+अब bot की file बनाओ:
+
+```bash
+nano bot.py
+```
+
+नीचे दिया हुआ पूरा code copy करके paste करो (Ctrl+Shift+V):
+
+```python
+import os
+from telegram import Update
+from telegram.ext import Application, CommandHandler, MessageHandler, filters, ContextTypes
+import ollama
+
+# ===== यहाँ अपना Token डालो =====
+TOKEN = "यहाँ_BotFather_का_Token_पेस्ट_करो"
+
+# Default model (बाद में change कर सकते हो)
+MODEL = "qwen3.5:0.8b"
+
+async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    await update.message.reply_text("नमस्ते! मैं तुम्हारा personal local AI हूँ। कुछ भी पूछो।")
+
+async def handle_message(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    user_message = update.message.text
+    await update.message.chat.send_action(action="typing")
+
+    try:
+        response = ollama.chat(model=MODEL, messages=[
+            {"role": "user", "content": user_message}
+        ])
+        reply = response['message']['content']
+        await update.message.reply_text(reply)
+    except Exception as e:
+        await update.message.reply_text(f"Error: {str(e)}")
+
+def main():
+    app = Application.builder().token(TOKEN).build()
+    app.add_handler(CommandHandler("start", start))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_message))
+    print("Bot is running...")
+    app.run_polling()
+
+if __name__ == "__main__":
+    main()
+```
+
+Save करने के लिए:
+- `Ctrl + O` → Enter
+- `Ctrl + X`
+
+Token वाली जगह अपना real token डालो:
+```bash
+nano bot.py
+```
+फिर फिर से save करो।
+
+---
+
+### 7. Bot को चलाओ
+
+```bash
+cd ~/telegram-ai
+source venv/bin/activate
+python bot.py
+```
+
+अब Telegram में अपने bot को खोलो और `/start` भेजो। फिर कुछ भी मैसेज करो।
+
+---
+
+### 8. 24 घंटे चलाने के लिए (सबसे जरूरी)
+
+Bot को बंद न करने के लिए `screen` use करते हैं:
+
+```bash
+# screen install
+apt install -y screen
+
+# नई screen session
+screen -S aibot
+
+# अंदर जाकर bot चलाओ
+cd ~/telegram-ai
+source venv/bin/activate
+python bot.py
+```
+
+अब `Ctrl + A` फिर `D` दबाओ (Detach)।  
+Bot background में चलता रहेगा।
+
+बाद में वापस देखने के लिए:
+```bash
+screen -r aibot
+```
+
+---
+
+### Model Switch कैसे करोगे
+
+नया model try करना हो:
+
+```bash
+ollama pull llama3.2:3b
+```
+
+फिर `bot.py` में `MODEL = "llama3.2:3b"` बदल दो और bot restart करो।
+
+---
+
+### Extra Useful Commands
+
+```bash
+# RAM कितनी free है
+free -h
+
+# चल रहे processes
+htop
+
+# Ollama models list
+ollama list
+
+# कोई model delete करना
+ollama rm model-name
+```
+
+---
+
+अब बताओ:
+1. SSH से login हो गया क्या?
+2. VPS का RAM कितना है? (`free -h` का output भेज दो)
+3. किस step पर अटके हो?
+
+उसके हिसाब से अगला exact command दूँगा।  
+एक-एक step करके आगे बढ़ो, जल्दबाजी मत करो।
